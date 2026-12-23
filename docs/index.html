@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Are Sales Targets Fair? A Target-Setting Back-Test</title>
+<style>
+:root{color-scheme:light;--bg:#f7f7f5;--card:#fff;--ink:#191919;--mute:#666;--line:#e3e3df;--a:#257de0;--ok:#008a17;--bad:#c93536;--band:#257de01c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--mute:#9c9c9c;--line:#333;--a:#338ced;--ok:#0aac23;--bad:#eb6263;--band:#338ced26}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:36px 0 8px}
+p{max-width:75ch}.mute,small{color:var(--mute)}a{color:var(--a)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:12px}label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+select,input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+.tile b{display:block;font-size:24px}.tile span{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}.pass{color:var(--ok)}.fail{color:var(--bad)}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mute);font-size:12px}#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:13px;display:none;z-index:9}
+.tall{max-height:380px}
+</style></head><body><main>
+<h1>Are sales targets fair?</h1>
+<p>Six ways of setting territory targets, back-tested on real prescription data: <span id="intro"></span>. A target is fair when a territory's result does not depend on things its rep cannot control, such as market size or the growth it started with.</p>
+<h2>What the back-test shows</h2>
+<div class="card scroll"><table id="sum"></table></div>
+<p><small>Average over 10 brands, <span id="tp"></span>, quarters not used to choose methods. PTP (performance to plan) = sales ÷ target. "Worst bias" is the highest R² between a territory's average PTP and any of six factors: size, past growth, market share, market size, market growth, region. Lower is fairer; 0.30 is the pass mark used here. "Boom to bust" is the share of top-quarter territories that fall to the bottom quarter a year later (25% would be chance), measured over all quarters.</small></p>
+<ul>
+<li><b>Targets based on history favour territories that were already growing.</b> Past growth alone explains <span id="g1"></span> of the variation in PTP.</li>
+<li><b>Pure Fair Share is the least fair here.</b> It assumes every territory can reach the national market share. Low-share states then miss their targets quarter after quarter. A likely reason is that Medicaid drug coverage differs by state.</li>
+<li><b>There is a trade-off.</b> Trend gives the lowest error, but this quarter's winners are more often next year's losers. Regression sits in between.</li></ul>
+<h2>Try it: set targets for one brand</h2>
+<div class="card"><div class="row">
+<label>Brand<select id="b"></select></label><label>Quarter<select id="q"></select></label><label>Method<select id="m"></select></label>
+<label>Floor and cap against historical target<select id="c"><option value="">No limit</option><option>0.05</option><option>0.1</option><option>0.15</option><option>0.2</option><option>0.3</option></select></label>
+<button id="dl">Download targets (CSV)</button></div>
+<div class="tiles" id="tiles"></div>
+<div class="grid"><div><b>PTP against past growth</b><div id="sc"></div><small>Each dot is a territory. A slope means the target favours one kind of territory. The shaded band is 90 to 110%.</small></div>
+<div><b>How many territories land where</b><div id="hi"></div><small>A good target puts most territories between 90 and 110%.</small></div></div>
+<details style="margin-top:12px"><summary>Table of targets</summary><div class="scroll tall"><table id="tb"></table></div></details></div>
+<h2>Limits</h2>
+<ul><li>Territories are US states and the data is Medicaid prescriptions, not a company's own sales. No company targets are public, so the targets here are the ones each method would have set.</li>
+<li>All methods split the real national total, so the study tests how a goal is split, not how well it is forecast.</li>
+<li>There is no data on reps, calls or doctors, so real effort cannot be separated from luck.</li>
+<li>The later test period covers five quarters. Treat small gaps between methods as noise.</li></ul>
+<p class="mute">Data: <a href="https://data.medicaid.gov/">Medicaid State Drug Utilization Data</a>. Code and tests: <a href="https://github.com/Arijit2772-dev/target-fairness">GitHub</a>. By Arijit Singh.</p>
+</main><div id="tip"></div>
+<script>
+const $=i=>document.getElementById(i),pc=(x,d=0)=>(x*100).toFixed(d)+'%';
+const med=(a)=>a.reduce((x,y)=>x+y,0)/a.length;
+const r2=(x,y)=>{const mx=med(x),my=med(y);let a=0,b=0,c=0;x.forEach((v,i)=>{a+=(v-mx)*(y[i]-my);b+=(v-mx)**2;c+=(y[i]-my)**2});return a*a/(b*c)};
+function limit(goal,hist,l){const G=goal.reduce((a,b)=>a+b),H=hist.reduce((a,b)=>a+b),ref=hist.map(h=>h/H*G),f=k=>goal.map((g,i)=>Math.min(Math.max(k*g,ref[i]*(1-l)),ref[i]*(1+l)));
+ let a=0,b=1e4;for(let i=0;i<100;i++){const k=(a+b)/2;f(k).reduce((x,y)=>x+y)<G?a=k:b=k}return f(b)}
+fetch('data.json').then(r=>r.json()).then(D=>{
+ const S=D.summary,T=D.table;
+ $('intro').textContent=`${(S.rx_total/1e6).toFixed(0)} million US Medicaid prescriptions, ${S.brands} brands, ${S.territories} territories (states)`;
+ $('tp').textContent=S.test.join(' to ');$('g1').textContent=pc(T[0].avg_r2_growth);
+ $('sum').innerHTML='<tr><th>Method</th><th>Target error</th><th>Within 90–110%</th><th>Worst bias (R²)</th><th>Brands passing R² &lt; 0.30</th><th>Boom to bust</th></tr>'+T.map(t=>`<tr><td>${t.method}${t.method=='Historical'?' (history only)':''}</td><td>${pc(t.wmape,1)}</td><td>${pc(t.in_band)}</td><td>${t.max_r2.toFixed(2)}</td><td>${t.brands_pass} of ${S.brands}</td><td>${pc(t.boom_bust_all)}</td></tr>`).join('');
+ const opt=(e,a)=>e.innerHTML=a.map(x=>`<option>${x}</option>`).join('');
+ opt($('b'),Object.keys(D.brands));$('b').value='TRULICITY';opt($('q'),Object.keys(D.brands.TRULICITY));$('q').selectedIndex=4;opt($('m'),D.methods);
+ let cur;
+ function draw(){const d=D.brands[$('b').value][$('q').value],k=D.methods.indexOf($('m').value),l=+$('c').value;let g=d.goal[k];if(l)g=limit(g,d.goal[0],l);
+  const p=d.actual.map((a,i)=>a/g[i]),err=d.actual.reduce((s,a,i)=>s+Math.abs(a-g[i]),0)/d.actual.reduce((a,b)=>a+b),cl=p.map(x=>Math.min(x,3));
+  const rs=[['past growth',d.growth],['size',d.size],['market share',d.share]].map(([n,x])=>[n,r2(x,cl)]),band=p.filter(x=>x>=.9&&x<=1.1).length/p.length;
+  $('tiles').innerHTML=[[pc(err,1),'target error'],[pc(band),'territories within 90–110%'],...rs.map(([n,v])=>[v.toFixed(2)+` <small class="${v<.3?'pass':'fail'}">${v<.3?'✓ pass':'✗ biased'}</small>`,'R² with '+n])].map(([a,b])=>`<div class="tile"><b>${a}</b><span>${b}</span></div>`).join('');
+  const W=480,H=300,L=54,B=34,x0=Math.min(...d.growth,-.1),x1=Math.max(...d.growth,.1),X=v=>L+(v-x0)/(x1-x0)*(W-L-12),Y=v=>10+(2-Math.min(v,2))/2*(H-B-10);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="PTP against past growth"><rect x="${L}" width="${W-L-12}" y="${Y(1.1)}" height="${Y(.9)-Y(1.1)}" fill="var(--band)"/>`;
+  [0,.5,1,1.5,2].forEach(v=>s+=`<line x1="${L}" x2="${W-12}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v==2?'200%+':pc(v)}</text>`);
+  [x0,0,x1].forEach((v,i)=>{if(i!=1||(X(0)-L>50&&W-12-X(0)>50))s+=`<text x="${X(v)}" y="${H-19}" text-anchor="${['start','middle','end'][i]}">${pc(Math.exp(v)-1)}</text>`});s+=`<text x="${W/2}" y="${H-5}" text-anchor="middle">Past-year sales growth</text>`;
+  p.forEach((v,i)=>s+=`<circle cx="${X(d.growth[i])}" cy="${Y(v)}" r="5" fill="var(--a)" stroke="var(--card)" stroke-width="1.5" data-t="${d.t[i]}: PTP ${pc(v)}, growth ${pc(Math.exp(d.growth[i])-1)}"/>`);$('sc').innerHTML=s+'</svg>';
+  const E=[0,.7,.8,.9,1,1.1,1.2,1.3,9],N=['<70','70–80','80–90','90–100','100–110','110–120','120–130','130+'],c=N.map((_,i)=>p.filter(v=>v>=E[i]&&v<E[i+1]).length),mx=Math.max(...c),bw=(W-20)/8;
+  s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Number of territories by PTP">`;c.forEach((n,i)=>{const h=n/mx*(H-70),y=H-B-h;s+=`<rect x="${11+i*bw}" y="${y}" width="${bw-2}" height="${h}" rx="3" fill="var(--a)" opacity="${i==3||i==4?1:.45}" data-t="${n} territories at ${N[i]}% of target"/><text x="${10+i*bw+bw/2}" y="${y-5}" text-anchor="middle">${n}</text><text x="${10+i*bw+bw/2}" y="${H-20}" text-anchor="middle" style="font-size:11px">${N[i]}</text>`});$('hi').innerHTML=s+`<text x="${W/2}" y="${H-5}" text-anchor="middle">PTP, %</text></svg>`;
+  cur=[['Territory','Target','Actual','PTP','Change from historical target'],...d.t.map((t,i)=>[t,Math.round(g[i]),d.actual[i],pc(p[i],1),pc(g[i]/d.goal[0][i]-1,1)])];
+  $('tb').innerHTML=cur.map((r,i)=>'<tr>'+r.map(v=>i?`<td>${typeof v=='number'?v.toLocaleString('en-US'):v}</td>`:`<th>${v}</th>`).join('')+'</tr>').join('');
+ }
+ ['b','q','m','c'].forEach(i=>$(i).onchange=draw);draw();
+ $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([cur.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download=`targets_${$('b').value}_${$('q').value}.csv`;a.click()};
+ document.onmousemove=e=>{const t=e.target.dataset&&e.target.dataset.t;$('tip').style.display=t?'block':'none';if(t){$('tip').textContent=t;$('tip').style.left=Math.min(e.clientX+12,innerWidth-240)+'px';$('tip').style.top=e.clientY+12+'px'}};
+});
+</script></body></html>
