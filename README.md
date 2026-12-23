@@ -22,7 +22,8 @@
 
 1. **Historical targets favour territories that were already growing.** Past growth alone explains 36% of the variation in performance to plan (PTP = sales ÷ target).
 2. **Pure Fair Share was the least fair method on this data.** It expects every territory to reach the national market share, so low-share territories keep missing.
-3. **Choosing a method per brand works.** Methods picked on 2023–2024 data only cut the error from 11.1% to 8.9% on later quarters, and raised the brands that pass the bias test from 3 to 7 of 10.
+3. **Regression is fairer and more accurate than history.** Error fell from 11.1% to 9.1% (lower for 9 of 10 brands) and growth bias from R² 0.36 to 0.22 (lower for 8 of 10). Rexulti got worse on both.
+   Picking a method per brand on 2023–2024 data cut error further, to 8.9%, but did not reliably improve fairness: Jardiance and Farxiga became more biased.
 4. **Accuracy has a cost.** Trend has the lowest error but the most boom-to-bust swings.
 5. **Floors and caps trade fairness for stability.** With Regression, a ±10% limit cuts movement from historical targets (2.6% to 1.9% of volume) but raises error (9.1% to 9.7%).
 
@@ -31,7 +32,7 @@
 - **Targets** for a quarter use data up to two quarters earlier. A unit test checks that no later data leaks in.
 - **National goal** is the real national total, the same for every method. The study tests how a goal is split, not how it is forecast.
 - **Fairness test:** R² between each territory's average PTP and size, past growth, market share, market size, market growth and region. Above 0.30 on any factor fails. Shuffled data gives about 0.08.
-- **Uncertainty:** 2,000 bootstrap samples of territories. Against Historical, the 95% interval for the error change is −3.6 to −1.7 points for Trend and −2.8 to −1.3 for Regression.
+- **Uncertainty:** 2,000 bootstrap samples of territories. Against Historical, the 95% interval for the error change is −3.6 to −1.7 points for Trend and −2.8 to −1.3 for Regression. For growth-bias R², Regression's interval is −0.20 to −0.07.
 - **Floor and cap:** targets stay within a set range of the historical target and still add up to the national goal.
 
 ## Limits
